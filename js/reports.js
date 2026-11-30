@@ -24,7 +24,8 @@ const reportTitles = {
 document.getElementById("userBadge").textContent =
   `${reportUser?.employeeName || reportUser?.login || "Сотрудник"} · ${reportUser.role}`;
 
-document.getElementById("logoutBtn").addEventListener("click", () => {
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await api("/api/auth/event", { method: "POST", body: '{"event":"LOGOUT"}' }).catch(() => {});
   clearSession();
   location.href = "login.html";
 });

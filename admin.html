@@ -6,7 +6,7 @@
   <meta name="description" content="Панель управления рестораном «Гранд».">
   <title>Панель управления — Гранд</title>
   <link rel="icon" href="img/logo.svg?v=20261124-blue" type="image/svg+xml">
-  <link rel="stylesheet" href="css/site.css?v=20261124-blue">
+  <link rel="stylesheet" href="css/site.css?v=20261130-staff">
 </head>
 <body>
 <a class="skip-link" href="#main">К содержимому</a>
@@ -54,6 +54,8 @@
       <button class="tab" type="button" role="tab" data-tab="dishes" aria-selected="false">Меню</button>
       <button class="tab" type="button" role="tab" data-tab="customers" aria-selected="false">Клиенты</button>
       <button class="tab" type="button" role="tab" data-tab="employees" aria-selected="false">Сотрудники</button>
+      <button class="tab" type="button" role="tab" data-tab="users" aria-selected="false">Пользователи</button>
+      <button class="tab" type="button" role="tab" data-tab="database" aria-selected="false">База данных</button>
       <button class="tab" type="button" role="tab" data-tab="audit" aria-selected="false">Аудит</button>
       <button class="tab" type="button" role="tab" data-tab="settings" aria-selected="false">Настройки</button>
     </div>
@@ -110,7 +112,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>№</th><th>Дата и время</th><th>Гостей</th><th>Столик</th><th>Клиент</th><th>Телефон</th><th>Менеджер</th><th>Статус</th><th>Действия</th></tr></thead>
+            <thead><tr><th>№</th><th>Дата и время</th><th>Гостей</th><th>Столик</th><th>Телефон</th><th>Менеджер</th><th>Статус</th><th>Действия</th></tr></thead>
             <tbody id="reservationsBody"><tr><td colspan="9" class="muted">Загрузка…</td></tr></tbody>
           </table>
         </div>
@@ -215,6 +217,23 @@
       </div>
     </section>
 
+    <section class="tab-panel" id="panel-users" role="tabpanel">
+      <div class="card flat">
+        <div class="spread"><h2 class="mt-0">Управление пользователями</h2><button class="btn" id="createUserBtn" type="button">Создать пользователя</button></div>
+        <p class="muted">Назначение ролей, отключение доступа и сброс пароля. История действий сохраняется в аудите.</p>
+        <div class="table-wrap"><table><thead><tr><th>Логин / email</th><th>Сотрудник</th><th>Роль</th><th>Доступ</th><th>Действия</th></tr></thead><tbody id="managedUsersBody"></tbody></table></div>
+      </div>
+    </section>
+    <section class="tab-panel" id="panel-database" role="tabpanel">
+      <div class="card flat">
+        <div class="spread"><h2 class="mt-0">Обслуживание базы данных</h2><button class="btn" id="createBackupBtn" type="button">Создать резервную копию</button></div>
+        <p id="databaseScope" class="muted"></p>
+        <div class="table-wrap"><table><thead><tr><th>Таблица</th><th>Записей</th></tr></thead><tbody id="databaseTablesBody"></tbody></table></div>
+      </div>
+      <div class="card flat mt"><h2>Резервные копии</h2><p class="muted">Перед восстановлением создаётся дополнительная копия текущего состояния.</p>
+        <div class="table-wrap"><table><thead><tr><th>Создана</th><th>Копия</th><th>Размер</th><th>Действия</th></tr></thead><tbody id="backupsBody"></tbody></table></div>
+      </div>
+    </section>
     <section class="tab-panel" id="panel-audit" role="tabpanel">
       <div class="card flat">
         <div class="spread">
@@ -340,8 +359,6 @@
       <button class="icon-btn" type="button" data-close="newReservationModal" aria-label="Закрыть">✕</button>
     </div>
     <form id="newReservationForm" class="form-grid">
-      <div class="field"><label for="nrLastName">Фамилия</label><input id="nrLastName" name="lastName" required pattern="[А-Яа-яЁёA-Za-z][А-Яа-яЁёA-Za-z\s\-’']{0,48}[А-Яа-яЁёA-Za-z]" minlength="2" maxlength="50" autocomplete="family-name"></div>
-      <div class="field"><label for="nrFirstName">Имя</label><input id="nrFirstName" name="firstName" required pattern="[А-Яа-яЁёA-Za-z][А-Яа-яЁёA-Za-z\s\-’']{0,48}[А-Яа-яЁёA-Za-z]" minlength="2" maxlength="50" autocomplete="given-name"></div>
       <div class="field"><label for="nrPhone">Телефон</label><input id="nrPhone" name="phone" type="tel" required placeholder="+79152254722 или 89152254722" inputmode="tel" autocomplete="tel" pattern="(?:\+7|8) ?(?:\([0-9]{3}\)|[0-9]{3})(?: |-)?[0-9]{3}(?: |-)?[0-9]{2}(?: |-)?[0-9]{2}" minlength="11" maxlength="18"></div>
       <div class="field"><label for="nrGuests">Гостей</label><input id="nrGuests" name="guests" type="number" min="1" max="20" value="2" required></div>
       <div class="field"><label for="nrDate">Дата</label><input id="nrDate" name="date" type="date" required></div>
@@ -387,8 +404,9 @@
   </div>
 </footer>
 
-<script src="js/supabase-api.js?v=20261124-cloud2"></script>
-<script src="js/api.js?v=20261124-cloud2"></script>
-<script src="js/admin.js?v=20261124-cloud2"></script>
+<script src="js/supabase-api.js?v=20261130-staff"></script>
+<script src="js/api.js?v=20261130-staff"></script>
+<script src="js/management-ui.js?v=20261130-staff"></script>
+<script src="js/admin.js?v=20261130-staff"></script>
 </body>
 </html>

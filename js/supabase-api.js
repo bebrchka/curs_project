@@ -49,6 +49,9 @@
     }
     const data = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) {
+      if (route.startsWith("/functions/v1/") && response.status === 404) {
+        throw failure("Сервис создания пользователей ещё не развёрнут. Необходимо опубликовать Edge Function staff-admin.", "FUNCTION_REQUIRED", 503);
+      }
       if (data?.code === "PGRST202" || data?.code === "42883") {
         throw failure("Облачная база ещё не настроена: необходимо применить миграцию ресторана.", "MIGRATION_REQUIRED", 503);
       }
@@ -110,6 +113,7 @@
     saveCredentials(session);
     try {
       const user = await rpc("GET", "/api/auth/me");
+      await rpc("POST", "/api/auth/event", { event: "LOGIN" }).catch(() => {});
       return { token: session.access_token, user, expiresAt: new Date(Number(localStorage.getItem(keys.expires)) * 1000).toISOString() };
     } catch (error) {
       clearSession();
@@ -131,6 +135,13 @@
       const method = (options.method || "GET").toUpperCase();
       const payload = options.body ? JSON.parse(options.body) : {};
       if (url.pathname === "/api/auth/login" && method === "POST") return login(payload);
+      if (method === "POST" && (url.pathname === "/api/admin/users" || /^\/api\/admin\/users\/[^/]+\/password$/.test(url.pathname))) {
+        return send("/functions/v1/staff-admin", {
+          method: "POST", body: JSON.stringify(url.pathname === "/api/admin/users"
+            ? { ...payload, action: "create" }
+            : { ...payload, action: "password", userId: url.pathname.split("/")[4] })
+        }, await token());
+      }
       return rpc(method, url.pathname.replace(/\/$/, ""), payload, Object.fromEntries(url.searchParams));
     }
   });

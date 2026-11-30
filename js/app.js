@@ -278,8 +278,6 @@ async function submitReservation(event) {
   const errorBox = document.getElementById("resError");
   errorBox.textContent = "";
 
-  const lastName = form.lastName.value.trim();
-  const firstName = form.firstName.value.trim();
   const phone = form.phone.value.trim();
   const date = form.date.value;
   const time = form.time.value;
@@ -292,7 +290,7 @@ async function submitReservation(event) {
     const result = await api("/api/public/reservations", {
       method: "POST",
       body: JSON.stringify({
-        customer: { lastName, firstName, middleName: null, phone, email: null },
+        phone,
         guestsCount: guests,
         reservationDate: `${date}T${time}:00`,
         tableId: form.table.value ? Number(form.table.value) : null,

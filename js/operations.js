@@ -4,18 +4,19 @@ if (!requireAuth()) {
 }
 
 const role = user?.role || "";
-const hasFullAccess = role === "Director" || role === "DatabaseAdmin";
+const hasFullAccess = role === "Director";
 const isDirector = hasFullAccess;
-const canManage = hasFullAccess;
-const canPurchase = hasFullAccess || role === "Purchaser";
+const canManage = hasFullAccess || role === "DatabaseAdmin";
+const canPurchase = role === "Director" || role === "Purchaser";
 const canDelivery = hasFullAccess || role === "Waiter";
 const canFinance = hasFullAccess || role === "Accountant";
-const canHr = hasFullAccess;
+const canHr = canManage;
 
 const tabAccess = {
-  stock: true,
+  stock: ["Director", "DatabaseAdmin", "Purchaser", "Chef"].includes(role),
   purchases: canPurchase,
-  deliveries: canDelivery,
+  suppliers: canPurchase,
+  deliveries: false,
   finance: canFinance,
   hr: canHr
 };
@@ -38,16 +39,19 @@ const state = {
 const panels = {
   stock: loadStock,
   purchases: loadPurchases,
+  suppliers: () => loadSuppliers(),
   deliveries: loadDeliveries,
   finance: loadFinance,
   hr: loadHr
 };
 
+const operationRoleTitle = { Director: "Директор", DatabaseAdmin: "Администратор БД", Purchaser: "Менеджер по закупкам", Chef: "Повар", Accountant: "Бухгалтер", Waiter: "Официант" }[role] || role;
+const operationTitles = { stock: "склад", purchases: "закупки", suppliers: "поставщики", finance: "финансы", hr: "персонал" };
 document.getElementById("userBadge").textContent =
-  `${user?.employeeName || user?.login || "Сотрудник"} · ${role}`;
+  `${user?.employeeName || user?.login || "Сотрудник"} · ${operationRoleTitle}`;
 document.getElementById("welcomeText").textContent =
-  `Вы вошли как ${role}. Доступные разделы: ${Object.entries(tabAccess)
-    .filter(([, value]) => value).map(([key]) => key).join(", ")}.`;
+  `Ваша роль: ${operationRoleTitle}. Доступные разделы: ${Object.entries(tabAccess)
+    .filter(([, value]) => value).map(([key]) => operationTitles[key]).join(", ")}.`;
 
 document.querySelectorAll(".tab").forEach((button) => {
   if (!tabAccess[button.dataset.tab]) {
@@ -58,7 +62,8 @@ document.querySelectorAll(".tab").forEach((button) => {
   button.addEventListener("click", () => switchTab(button.dataset.tab));
 });
 
-document.getElementById("logoutBtn").addEventListener("click", () => {
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await api("/api/auth/event", { method: "POST", body: '{"event":"LOGOUT"}' }).catch(() => {});
   clearSession();
   location.href = "login.html";
 });
@@ -776,4 +781,6 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-loadCurrentTab();
+const initialOperationTab = Object.keys(tabAccess).find(name => tabAccess[name]);
+if (initialOperationTab) switchTab(initialOperationTab);
+else location.replace("admin.html");

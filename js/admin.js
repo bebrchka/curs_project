@@ -4,6 +4,7 @@ if (!requireAuth()) {
 }
 
 const role = user?.role || "";
+if (role === "Purchaser") location.replace("operations.html");
 const hasFullAccess = role === "Director";
 const canManage = hasFullAccess || role === "DatabaseAdmin";
 const canCreateOrders = hasFullAccess || role === "Waiter";
@@ -31,6 +32,8 @@ const panels = {
   dishes: { load: loadDishes },
   customers: { load: loadCustomers },
   employees: { load: loadEmployees },
+  users: { load: loadManagedUsers },
+  database: { load: loadDatabase },
   audit: { load: loadAudit },
   settings: { load: loadSettings }
 };
@@ -42,13 +45,16 @@ const tabAccess = {
   dishes: ["Director", "DatabaseAdmin", "Chef", "Waiter"].includes(role),
   customers: ["Director", "DatabaseAdmin", "Waiter", "Accountant"].includes(role),
   employees: canManage,
+  users: canManage,
+  database: canManage,
   audit: canManage,
   settings: true
 };
 
-document.getElementById("userBadge").textContent = `${user?.employeeName || user?.login || "Сотрудник"} · ${role}`;
+document.getElementById("userBadge").textContent = `${user?.employeeName || user?.login || "Сотрудник"} · ${roleLabel(role)}`;
+const panelTitles = { orders: "заказы", reservations: "бронирования", tables: "столики", dishes: "меню", customers: "клиенты", employees: "сотрудники", users: "пользователи", database: "база данных", audit: "аудит", settings: "настройки" };
 document.getElementById("welcomeText").textContent =
-  `Вы вошли как ${role}. Доступные разделы: ${Object.entries(tabAccess).filter(([, value]) => value).map(([key]) => key).join(", ")}.`;
+  `Ваша роль: ${roleLabel(role)}. Доступные разделы: ${Object.entries(tabAccess).filter(([, value]) => value).map(([key]) => panelTitles[key]).join(", ")}.`;
 
 if (!canCreateOrders) document.getElementById("newOrderBtn").hidden = true;
 
@@ -61,7 +67,8 @@ document.querySelectorAll(".tab").forEach((button) => {
   button.addEventListener("click", () => switchTab(button.dataset.tab));
 });
 
-document.getElementById("logoutBtn").addEventListener("click", () => {
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await api("/api/auth/event", { method: "POST", body: '{"event":"LOGOUT"}' }).catch(() => {});
   clearSession();
   location.href = "login.html";
 });
@@ -410,7 +417,7 @@ async function loadReservations() {
 function renderReservations() {
   const body = document.getElementById("reservationsBody");
   if (state.reservations.length === 0) {
-    body.innerHTML = `<tr><td colspan="9" class="muted">Бронирований не найдено.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="8" class="muted">Бронирований не найдено.</td></tr>`;
     return;
   }
   body.innerHTML = state.reservations.map((reservation) => `<tr>
@@ -418,7 +425,6 @@ function renderReservations() {
     <td>${formatDate(reservation.reservationDate)}</td>
     <td>${reservation.guestsCount}</td>
     <td>${escapeHtml(reservation.tableNumber)} · ${escapeHtml(reservation.hall)}</td>
-    <td>${escapeHtml(reservation.customer)}</td>
     <td>${escapeHtml(reservation.phone)}</td>
     <td>${escapeHtml(reservation.manager)}</td>
     <td>${statusBadge(reservation.reservationStatus)}</td>
@@ -496,13 +502,7 @@ document.getElementById("newReservationForm").addEventListener("submit", async (
         reservationDate: `${date}T${time}:00`,
         guestsCount: Number(form.guests.value),
         notes: form.notes.value.trim() || null,
-        customer: {
-          lastName: form.lastName.value.trim(),
-          firstName: form.firstName.value.trim(),
-          middleName: null,
-          phone: form.phone.value.trim(),
-          email: null
-        }
+        phone: form.phone.value.trim()
       })
     });
     closeModal("newReservationModal");
@@ -916,8 +916,8 @@ async function loadAudit() {
     <td>${escapeHtml(entry.loginName || "—")}</td>
     <td><span class="badge">${escapeHtml(entry.actionType)}</span></td>
     <td>${escapeHtml(entry.objectName)} ${escapeHtml(entry.objectId || "")}</td>
-    <td class="small">${escapeHtml(entry.oldValue || "—")}</td>
-    <td class="small">${escapeHtml(entry.newValue || "—")}</td>
+    <td class="small">${escapeHtml(typeof entry.oldValue === "object" && entry.oldValue ? JSON.stringify(entry.oldValue) : entry.oldValue || "—")}</td>
+    <td class="small">${escapeHtml(typeof entry.newValue === "object" && entry.newValue ? JSON.stringify(entry.newValue) : entry.newValue || "—")}</td>
     <td class="small">${escapeHtml(entry.details || "")}</td>
   </tr>`).join("") || `<tr><td colspan="7" class="muted">Записей нет.</td></tr>`;
 }
@@ -1025,4 +1025,53 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
-switchTab(Object.keys(tabAccess).find((name) => tabAccess[name]) || "settings");
+switchTab(tabAccess[location.hash.slice(1)] ? location.hash.slice(1) : role === "DatabaseAdmin" ? "users" : Object.keys(tabAccess).find((name) => tabAccess[name]) || "settings");
+
+async function loadManagedUsers() {
+  const users = await api("/api/admin/users");
+  const body = document.getElementById("managedUsersBody");
+  body.innerHTML = users.map(u => `<tr><td>${escapeHtml(u.login)}</td><td>${escapeHtml(u.displayName)}</td><td>${escapeHtml(roleLabel(u.role))}</td><td>${u.isActive ? "Разрешён" : "Отключён"}</td><td class="actions"><button type="button" class="btn secondary small" data-user-edit="${escapeHtml(u.userId)}">Изменить</button><button type="button" class="btn secondary small" data-user-password="${escapeHtml(u.userId)}">Сбросить пароль</button></td></tr>`).join("") || '<tr><td colspan="5">Пользователей нет</td></tr>';
+  body.querySelectorAll("[data-user-edit]").forEach(b => b.addEventListener("click", () => editManagedUser(users.find(u => String(u.userId) === b.dataset.userEdit))));
+  body.querySelectorAll("[data-user-password]").forEach(b => b.addEventListener("click", () => managementForm({
+    title: "Сброс пароля", fields: [{ name: "password", label: "Новый пароль (от 8 символов)", type: "password", required: true }],
+    onSubmit: async payload => { await api(`/api/admin/users/${encodeURIComponent(b.dataset.userPassword)}/password`, { method: "POST", body: JSON.stringify(payload) });toast("Пароль обновлён", "success"); }
+  })));
+}
+function roleLabel(value) { return { Director: "Директор", DatabaseAdmin: "Администратор БД", Waiter: "Официант", Chef: "Повар", Purchaser: "Менеджер по закупкам", Accountant: "Бухгалтер" }[value] || value; }
+function editManagedUser(target = null) {
+  const roles = ["DatabaseAdmin", "Waiter", "Chef", "Purchaser", "Accountant", ...(hasFullAccess ? ["Director"] : [])];
+  if (target?.role === "Director" && !hasFullAccess) { toast("Только директор управляет этой учётной записью", "warning");return; }
+  managementForm({ title: target ? "Изменение пользователя" : "Новый пользователь", fields: [
+    { name: "login", label: window.grandCloudApi ? "Email сотрудника" : "Логин", type: window.grandCloudApi ? "email" : "text", required: true, value: target?.login, readonly: !!target },
+    { name: "displayName", label: "Имя сотрудника", required: true, value: target?.displayName },
+    { name: "role", label: "Роль", type: "select", value: target?.role || "Waiter", options: roles.map(r => ({ value: r, label: roleLabel(r) })) },
+    { name: "isActive", label: "Доступ к системе", type: "select", value: String(target?.isActive ?? true), options: [{ value: "true", label: "Разрешён" }, { value: "false", label: "Отключён" }] },
+    ...(!target ? [{ name: "password", label: "Первоначальный пароль", type: "password", required: true }] : [])
+  ], onSubmit: async data => {
+    await api(target ? `/api/admin/users/${encodeURIComponent(target.userId)}` : "/api/admin/users", { method: target ? "PUT" : "POST", body: JSON.stringify({ ...data, isActive: data.isActive === "true" }) });
+    toast("Пользователь сохранён", "success");await loadManagedUsers();
+  } });
+}
+document.getElementById("createUserBtn").addEventListener("click", () => editManagedUser());
+async function loadDatabase() {
+  const [database, copies] = await Promise.all([api("/api/admin/database"), api("/api/admin/database/backups")]);
+  document.getElementById("databaseScope").textContent = `${database.engine}. ${database.scope}`;
+  document.getElementById("databaseTablesBody").innerHTML = database.tables.map(t => `<tr><td>${escapeHtml(t.name)}</td><td>${Number(t.rows)}</td></tr>`).join("");
+  const body = document.getElementById("backupsBody");
+  body.innerHTML = copies.map(copy => `<tr><td>${formatDate(copy.createdAt)}</td><td>${escapeHtml(copy.name)}</td><td>${Math.ceil(copy.sizeBytes / 1024)} КБ</td><td class="actions"><button class="btn small secondary" data-backup-download="${escapeHtml(copy.id)}">Скачать</button><button class="btn small secondary" data-backup-restore="${escapeHtml(copy.id)}">Восстановить</button></td></tr>`).join("") || '<tr><td colspan="4">Копий пока нет</td></tr>';
+  body.querySelectorAll("[data-backup-download]").forEach(b => b.addEventListener("click", async () => {
+    try { await managementDownload(`/api/admin/database/backups/${encodeURIComponent(b.dataset.backupDownload)}`, window.grandCloudApi ? `grand-${b.dataset.backupDownload}.json` : b.dataset.backupDownload); } catch (e) { toast(e.message, "error"); }
+  }));
+  body.querySelectorAll("[data-backup-restore]").forEach(b => b.addEventListener("click", () => managementForm({
+    title: "Восстановление из резервной копии", description: "Текущие данные будут заменены содержимым выбранной копии. Перед восстановлением сохранится дополнительная копия. Введите ВОССТАНОВИТЬ.",
+    fields: [{ name: "confirmation", label: "Подтверждение", required: true }], submitLabel: "Восстановить данные", onSubmit: async data => {
+      await api(`/api/admin/database/backups/${encodeURIComponent(b.dataset.backupRestore)}/restore`, { method: "POST", body: JSON.stringify(data) });
+      toast("Данные восстановлены", "success");await loadDatabase();
+    }
+  })));
+}
+document.getElementById("createBackupBtn").addEventListener("click", async event => {
+  event.currentTarget.disabled = true;
+  try { await api("/api/admin/database/backups", { method: "POST", body: "{}" });toast("Копия создана", "success");await loadDatabase(); }
+  catch (e) { toast(e.message, "error"); } finally { document.getElementById("createBackupBtn").disabled = false; }
+});

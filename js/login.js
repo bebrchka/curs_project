@@ -24,9 +24,9 @@ document.getElementById("loginForm").addEventListener("submit", async (event) =>
     });
     setSession(result.token, result.user);
     toast(`Добро пожаловать, ${result.user.employeeName || result.user.login}!`, "success");
-    location.href = !window.grandCloudApi && ["Director", "DatabaseAdmin", "Accountant"].includes(result.user.role)
-      ? "reports.html"
-      : "admin.html";
+    location.href = result.user.role === "Purchaser" ? "operations.html"
+      : result.user.role === "DatabaseAdmin" ? "admin.html#users"
+      : result.user.role === "Accountant" ? "reports.html" : "admin.html";
   } catch (error) {
     errorBox.textContent = error.message;
   } finally {

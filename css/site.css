@@ -1,3 +1,5 @@
+[hidden] { display: none !important; }
+
 :root {
   --primary: #2563eb;
   --primary-strong: #1d4ed8;
